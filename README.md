@@ -1,91 +1,74 @@
-# 🔍 GitHub Repository Finder
+# GitHub Repository Finder
 
-A dynamic React & TypeScript application built to search, filter, and inspect GitHub repositories in real time using the GitHub REST API. 
+A repository search tool built to practice `useReducer` for managing complex, interdependent state — search, filtering, sorting, and pagination all driven from a single reducer.
 
-This project served as my primary milestone for transitioning complex application state away from scattered `useState` hooks to a centralized `useReducer` architecture.
+🔗 **Live Demo:** [Add your Vercel link here]
+📦 **Repo:** [Add your GitHub repo link here]
 
----
-
-## ✨ Features
-
-- **Real-Time Debounced Search:** Prevents unnecessary API calls by debouncing user input by 1000ms.
-- **Language Filtering:** Quick-toggle filtering specifically for TypeScript repositories.
-- **Client-Side Sorting:** Instantly sort fetched results by **Stars** or **Forks** without re-fetching from the server.
-- **Client-Side Pagination:** Smooth multi-page navigation breaking results into chunks of 10 items per page with active state styling.
-- **Request Cancellation:** Built-in `AbortController` support to cancel pending network requests if query params change rapidly.
-- **Skeleton UI & Empty States:** Clean placeholder state before queries and loading indicators during fetching.
-- **Secure Token Handling:** Configured with environment variables to securely handle personal GitHub API access tokens.
+![screenshot placeholder](./screenshot.png)
+<!-- Replace with an actual screenshot or GIF of the app in action -->
 
 ---
 
-## 🛠️ Key Takeaways & Technical Growth
+## What It Does
 
-This project marks my first complete application using the `useReducer` hook. Here is what I learned and improved during development:
+Search any GitHub repository by keyword, filter results to TypeScript-only, sort by stars or forks, and page through results — all with a debounced search so the GitHub API isn't hammered on every keystroke.
 
-### 1. Replacing Multiple `useState` Hooks with `useReducer`
-Before refactoring, state management required managing separate state variables (`isLoading`, `data`, `error`, `filterTS`, `sortBy`, `query`, `currentPage`). Managing these individually created race conditions and tedious state synchronization.
+## Why I Built This
 
-By moving to a centralized reducer, all state transitions live inside a single state object updated predictably via dispatched actions:
+I'd used multiple `useState` calls on earlier projects to manage similar things — loading state, error state, fetched data, filters — and it always got messy fast, especially when several pieces of state needed to update together in response to one action. Once I learned `useReducer`, I rebuilt this project from an earlier version specifically to put that knowledge to use: one reducer, one source of truth, and every state transition (`FETCH_START`, `FETCH_SUCCESS`, `SET_FILTER`, `SORT_BY`, etc.) explicit and traceable in one place.
 
-```typescript
-export function reducer(state: State, action: Action): State {
-  switch (action.type) {
-    case "FETCH_START":
-      return { ...state, isLoading: true, error: null, data: null };
-    case "FETCH_SUCCESS":
-      return { ...state, isLoading: false, data: action.payload };
-    case "SET_CURRENT_PAGE":
-      return { ...state, currentPage: action.payload };
-    case "RESET":
-      return initialState;
-    default:
-      return state;
-  }
-}
-```
+I deliberately kept `debouncedQuery` as a separate `useState` rather than folding it into the reducer. It's a simple, isolated piece of UI state, and I wanted to stay comfortable with `useState` where it was the right tool rather than force everything into the reducer just because I'd learned something new.
 
-### 2. Client-Side Pagination & Edge Case Handling
-Implemented client-side pagination from scratch using useMemo to slice sorted items into pages
-````typescript
-const totalItemsPerPage = 10;
-const paginatedRepos = useMemo(() => {
-  const startIndex = (state.currentPage - 1) * totalItemsPerPage;
-  const endIndex = startIndex + totalItemsPerPage;
-  return sortedItems.slice(startIndex, endIndex);
-}, [sortedItems, state.currentPage]);
-````
-Lesson Learned: Discovered that whenever a user types a new query or changes a filter, the current page must be explicitly reset to Page 1, otherwise the app can get stuck requesting a non-existent higher page on a smaller dataset.
+## Key Features
 
-### 3. Understanding Dispatch, Actions, and Payloads
-Gained hands-on experience structuring strongly-typed explicit actions:
+- 🔍 **Debounced search** — waits 1 second after typing stops before hitting the API, so partial queries don't trigger unnecessary requests
+- ⏎ **Instant search on Enter** — if you know what you want, you don't have to wait for the debounce timer
+- 🧵 **TypeScript filter** — narrow results to TypeScript repos only
+- 📊 **Sort by stars or forks**
+- 📄 **Pagination** — 10 results per page, resets to page 1 automatically on every new search or filter change
+- ⏳ **Skeleton loading states** — for both the initial empty state and active fetches
+- 🚫 **Request cancellation** — in-flight requests are aborted if a new search fires before the old one resolves, preventing race conditions
 
-- Actions & Types: Defining string constants for event types (FETCH_SUCCESS, SET_FILTER).
+## Tech Stack
 
-- Payloads: Attaching dynamic values to update state cleanly across form events and pagination clicks.
-  
-### 4. Hiding API Keys with Environment Variables
-Learned the importance of keeping API credentials out of source control by creating a local `.env` file for GitHub Personal Access Tokens and ensuring it remains inside .gitignore.  
+- React + TypeScript
+- Vite (`create vite@latest`)
+- `useReducer`, `useState`, `useEffect`, `useMemo`, `useRef`
+- Vercel Serverless Function (API proxy)
+- GitHub REST API
 
-## 🚀 Getting Started
-### Prerequisites
-Make sure you have Node.js installed on your machine.
-### Installation
- 1. Clone the repository:
-```Bash
-git clone [https://github.com/your-username/github-repo-finder.git](https://github.com/your-username/github-repo-finder.git)
-cd github-repo-finder
-```
- 2. Install dependencies:
+## Architecture Note: The API Proxy
+
+The app doesn't call the GitHub API directly from the browser. I originally built a small local proxy server so I could keep my personal GitHub token in a `.env` file while running the app locally with Vite. When I moved to deploying on Vercel, I rebuilt that proxy as a Vercel serverless function, so the token stays server-side and is never exposed in the client bundle. I generated my own GitHub token specifically to get a higher rate limit, since GitHub's unauthenticated search API is limited to very few requests per minute.
+
+## Challenges I Ran Into
+
+**The Enter-key vs. debounce conflict.** I wanted two things to be true at once: typing should auto-search after a pause, but pressing Enter should search immediately without waiting. Getting `handleKeyDown` and the debounce `useEffect` to cooperate without stepping on each other was trickier than expected — I solved it with `useRef` to hold the timer ID, so I could clear the pending debounce timeout the moment Enter was pressed, learned from a previous project and applied here.
+
+**Resetting pagination correctly.** This was my first real project involving pagination, and making sure `currentPage` reliably reset to `1` whenever a new search or filter was applied — and *only* then, not on every render — took some real trial and error before it clicked.
+
+**Avoiding stale/overlapping requests.** Using `AbortController` to cancel in-flight fetches when a new one starts, so a slow earlier response can't overwrite a newer one.
+
+## What's Next
+
+I'm currently moving on to `useContext` and building custom hooks to get more comfortable with sharing state across a component tree without prop-drilling. After that, I'm heading into Next.js, and plan to bring in Zustand once I'm dealing with more complex, app-wide state than `useContext` comfortably handles.
+
+## Running Locally
+
 ```bash
+git clone <your-repo-url>
+cd <repo-name>
 npm install
-```
-3. Configure Environment Variables:
- Create a `.env` file in the root directory and add your GitHub Personal Access Token:
-````
-VITE_GITHUB_TOKEN=your_personal_access_token_here
-````
-4. Start the development server:
-```Bash
 npm run dev
 ```
 
+You'll need a GitHub personal access token to avoid hitting rate limits. Add it to a `.env` file:
+
+```
+GITHUB_TOKEN=your_token_here
+```
+
+---
+
+*Part of my journey learning React — from `useState` sprawl to `useReducer`, and next: `useContext`, custom hooks, and Next.js with Zustand.*
