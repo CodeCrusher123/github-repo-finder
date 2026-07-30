@@ -2,11 +2,14 @@
 
 A repository search tool built to practice `useReducer` for managing complex, interdependent state — search, filtering, sorting, and pagination all driven from a single reducer.
 
-🔗 **Live Demo:** [Add your Vercel link here]
-📦 **Repo:** [Add your GitHub repo link here]
+🔗 **Live Demo:** [github-repo-finder-dun.vercel.app](https://github-repo-finder-dun.vercel.app/)
 
-![screenshot placeholder](./screenshot.png)
-<!-- Replace with an actual screenshot or GIF of the app in action -->
+📦 **Repo:** [github-repo-finder](https://github.com/CodeCrusher123/github-repo-finder)
+
+![First Mount](./public//First_Mount.png)
+![Loading screen](./public/Loading_Screen.png)
+![Repository cards display](./public/Repo_Cards.png)
+![Proper page numbers](./public/Pagination.png)
 
 ---
 
@@ -57,8 +60,8 @@ I'm currently moving on to `useContext` and building custom hooks to get more co
 ## Running Locally
 
 ```bash
-git clone <your-repo-url>
-cd <repo-name>
+git clone <https://github.com/CodeCrusher123/github-repo-finder>
+cd <github-repo-finder>
 npm install
 npm run dev
 ```
@@ -72,3 +75,13 @@ GITHUB_TOKEN=your_token_here
 ---
 
 *Part of my journey learning React — from `useState` sprawl to `useReducer`, and next: `useContext`, custom hooks, and Next.js with Zustand.*
+
+## Author
+
+**Nilakesh Barman**
+
+[GitHub](https://github.com/CodeCrusher123)
+
+## Credits
+
+- [GitHub REST API](https://docs.github.com/en/rest) — repository search data
