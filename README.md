@@ -49,7 +49,7 @@ The app doesn't call the GitHub API directly from the browser. I originally buil
 
 **The Enter-key vs. debounce conflict.** I wanted two things to be true at once: typing should auto-search after a pause, but pressing Enter should search immediately without waiting. Getting `handleKeyDown` and the debounce `useEffect` to cooperate without stepping on each other was trickier than expected — I solved it with `useRef` to hold the timer ID, so I could clear the pending debounce timeout the moment Enter was pressed, learned from a previous project and applied here.
 
-**Resetting pagination correctly.** This was my first real project involving pagination, and making sure `currentPage` reliably reset to `1` whenever a new search or filter was applied — and *only* then, not on every render — took some real trial and error before it clicked.
+**Resetting pagination correctly.** This was my first real project involving pagination, and making sure `currentPage` reliably reset to `1` whenever a new search or filter was applied — and _only_ then, not on every render — took some real trial and error before it clicked.
 
 **Avoiding stale/overlapping requests.** Using `AbortController` to cancel in-flight fetches when a new one starts, so a slow earlier response can't overwrite a newer one.
 
@@ -74,7 +74,7 @@ GITHUB_TOKEN=your_token_here
 
 ---
 
-*Part of my journey learning React — from `useState` sprawl to `useReducer`, and next: `useContext`, custom hooks, and Next.js with Zustand.*
+_Part of my journey learning React — from `useState` sprawl to `useReducer`, and next: `useContext`, custom hooks, and Next.js with Zustand._
 
 ## Author
 
