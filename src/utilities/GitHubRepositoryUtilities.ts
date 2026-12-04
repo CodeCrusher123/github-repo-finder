@@ -1,3 +1,5 @@
+// GitHubRepositoryUtilities.ts
+
 export interface RepoItem {
   id: number;
   name: string;
@@ -41,20 +43,18 @@ export type Action =
   | { type: "SORT_BY"; payload: SortBy }
   | { type: "SET_CURRENT_PAGE"; payload: number };
 
-//EXHAUSTIVENESS
+// EXHAUSTIVENESS CHECK
 export function assertNever(value: never): never {
   throw new Error(`Unhandled action: ${JSON.stringify(value)}`);
 }
 
-// utils/formatDate.ts
-
+// DATE FORMATTING UTILITY
 export function getFormattedDates(isoString: string) {
   const date = new Date(isoString);
   const now = new Date();
   const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
 
   // 1. Full Localized Date (for hover tooltip)
-  // Example in India: "Tue, Jul 28, 2026, 11:51 AM"
   const fullDate = date.toLocaleString(undefined, {
     weekday: "short",
     month: "short",
@@ -78,7 +78,6 @@ export function getFormattedDates(isoString: string) {
     const days = Math.floor(diffInSeconds / 86400);
     relativeTime = `${days}d ago`;
   } else {
-    // For older dates, relative time falls back to short date like "Jul 28"
     relativeTime = date.toLocaleDateString(undefined, {
       month: "short",
       day: "numeric",
@@ -86,4 +85,40 @@ export function getFormattedDates(isoString: string) {
   }
 
   return { relativeTime, fullDate };
+}
+
+// INITIAL STATE FOR USEREDUCER
+export const initialState: State = {
+  isLoading: false,
+  data: null,
+  error: null,
+  filterTS: false,
+  sortBy: "stars",
+  query: "",
+  currentPage: 1,
+};
+
+// REDUCER FUNCTION
+export function reducer(state: State, action: Action): State {
+  switch (action.type) {
+    case "FETCH_START":
+      return { ...state, isLoading: true, error: null, data: null };
+    case "FETCH_SUCCESS":
+      return { ...state, isLoading: false, data: action.payload };
+    case "FETCH_FAILURE":
+      return { ...state, isLoading: false, data: null, error: action.payload };
+    case "RESET":
+      return initialState;
+    case "SET_FILTER":
+      return { ...state, filterTS: action.payload };
+    case "SET_QUERY":
+      return { ...state, query: action.payload };
+    case "SORT_BY":
+      if (state.sortBy === action.payload) return state;
+      return { ...state, sortBy: action.payload, currentPage: 1 };
+    case "SET_CURRENT_PAGE":
+      return { ...state, currentPage: action.payload };
+    default:
+      return assertNever(action);
+  }
 }

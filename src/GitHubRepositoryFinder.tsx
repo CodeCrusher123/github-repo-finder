@@ -1,97 +1,57 @@
-import type { Action, UserData, State } from "./GitHubRepositoryUtilities";
+// GitHubRepositoryFinder.tsx
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { getFormattedDates, assertNever } from "./GitHubRepositoryUtilities";
+import {
+  initialState,
+  reducer,
+  getFormattedDates,
+  type RepoItem,
+} from "./utilities/GitHubRepositoryUtilities";
 import "./GitHubRepositoryFinder.css";
-
-// Initial state for useReducer
-export const initialState: State = {
-  isLoading: false,
-  data: null,
-  error: null,
-  filterTS: false,
-  sortBy: "stars",
-  query: "",
-  currentPage: 1,
-};
-
-// Reducer - single source of truth for all app state
-export function reducer(state: State, action: Action): State {
-  switch (action.type) {
-    case "FETCH_START":
-      return { ...state, isLoading: true, error: null, data: null };
-    case "FETCH_SUCCESS":
-      return { ...state, isLoading: false, data: action.payload };
-    case "FETCH_FAILURE":
-      return { ...state, isLoading: false, data: null, error: action.payload };
-    case "RESET":
-      return initialState;
-    case "SET_FILTER":
-      return { ...state, filterTS: action.payload };
-    case "SET_QUERY":
-      return { ...state, query: action.payload };
-    case "SORT_BY":
-      if (state.sortBy === action.payload) return state;
-      return { ...state, sortBy: action.payload, currentPage: 1 };
-    case "SET_CURRENT_PAGE":
-      return { ...state, currentPage: action.payload };
-    default:
-      return assertNever(action);
-  }
-}
 
 export function GitHubRepositoryFinder() {
   const [state, dispatch] = useReducer(reducer, initialState);
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  // Resets everything to initial
   function handleReset() {
     setDebouncedQuery("");
     dispatch({ type: "RESET" });
   }
 
-  function handleKeyDown(value: React.KeyboardEvent<HTMLInputElement>) {
-    if (value.key === "Enter") {
+  function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Enter") {
       const trimmedSearch = state.query.trim();
-      if (!trimmedSearch || trimmedSearch.length < 3) {
-        return;
-      }
+      if (!trimmedSearch || trimmedSearch.length < 3) return;
       clearTimeout(timerRef.current);
       setDebouncedQuery(trimmedSearch);
     }
   }
-  // Debounce the user's typing - wait 1s before searching
+
   useEffect(() => {
     timerRef.current = setTimeout(() => {
       const trimmedSearch = state.query.trim();
-      if (!trimmedSearch || trimmedSearch.length < 3) {
-        return;
-      }
+      if (!trimmedSearch || trimmedSearch.length < 2) return;
       setDebouncedQuery(trimmedSearch);
     }, 1000);
 
     return () => clearTimeout(timerRef.current);
   }, [state.query]);
 
-  // Fetch when debounced query or filter changes
   useEffect(() => {
     if (!debouncedQuery) return;
 
     const controller = new AbortController();
-    const rawSearch = debouncedQuery;
     const query = state.filterTS
-      ? `${rawSearch} language:typescript`
-      : rawSearch;
+      ? `${debouncedQuery} language:typescript`
+      : debouncedQuery;
     const url = `/api/github/search/repositories?q=${encodeURIComponent(query)}`;
 
-    // Reset to page 1 on new search/filter
     dispatch({ type: "SET_CURRENT_PAGE", payload: 1 });
     fetchData(url, controller.signal);
 
     return () => controller.abort();
   }, [debouncedQuery, state.filterTS]);
 
-  // API call
   async function fetchData(url: string, signal: AbortSignal) {
     dispatch({ type: "FETCH_START" });
     try {
@@ -100,7 +60,8 @@ export function GitHubRepositoryFinder() {
         throw new Error(`GitHub API Error ${response.status}`);
       }
       const data = await response.json();
-      dispatch({ type: "FETCH_SUCCESS", payload: data as UserData });
+      console.log(data);
+      dispatch({ type: "FETCH_SUCCESS", payload: data });
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") return;
       dispatch({
@@ -113,28 +74,28 @@ export function GitHubRepositoryFinder() {
     }
   }
 
-  // Sort items based on selected sortBy
   const sortedItems = useMemo(() => {
     const items = state.data?.items ?? [];
     if (state.sortBy === "forks") {
       return items.toSorted((a, b) => b.forks_count - a.forks_count);
     }
-
     return items.toSorted((a, b) => b.stargazers_count - a.stargazers_count);
   }, [state.data?.items, state.sortBy]);
 
-  // Pagination logic
   const totalItemsPerPage = 10;
   const paginatedRepos = useMemo(() => {
     const startIndex = (state.currentPage - 1) * totalItemsPerPage;
-    const endIndex = startIndex + totalItemsPerPage;
-    return sortedItems.slice(startIndex, endIndex);
+    return sortedItems.slice(startIndex, startIndex + totalItemsPerPage);
   }, [sortedItems, state.currentPage]);
 
-  const totalPages = Math.ceil(sortedItems.length / totalItemsPerPage);
-  const pageNumbers = Array.from({ length: totalPages }, (_, i) => i + 1);
-  const isPrevDisabled = state.currentPage <= 1;
-  const isNextDisabled = state.currentPage >= totalPages || totalPages === 0;
+  const totalPages = Math.max(
+    1,
+    Math.ceil(sortedItems.length / totalItemsPerPage),
+  );
+  const pageNumbers = useMemo(() => {
+    if (totalPages <= 1) return [];
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }, [totalPages]);
 
   return (
     <div className="container-wrapper">
@@ -148,7 +109,7 @@ export function GitHubRepositoryFinder() {
             onChange={(e) =>
               dispatch({ type: "SET_QUERY", payload: e.target.value })
             }
-            onKeyDown={(e) => handleKeyDown(e)}
+            onKeyDown={handleKeyDown}
           />
           <div
             className={`filter-container ${debouncedQuery ? "" : "disabled"}`}
@@ -195,7 +156,6 @@ export function GitHubRepositoryFinder() {
           </p>
 
           <div className="card-container">
-            {/* 3 skeleton cards */}
             {[1, 2, 3].map((n) => (
               <div className="cards skeleton" key={n}>
                 <div className="card-inner">
@@ -230,7 +190,6 @@ export function GitHubRepositoryFinder() {
           </p>
 
           <div className="card-container">
-            {/* 3 skeleton cards */}
             {[1, 2, 3].map((n) => (
               <div className="cards skeleton" key={n}>
                 <div className="card-inner">
@@ -255,9 +214,10 @@ export function GitHubRepositoryFinder() {
           </div>
         </div>
       )}
+
       {state.error && <p className="error-container">Error: {state.error}</p>}
 
-      {state.data && (
+      {state.data && !state.isLoading && (
         <div className="body-container">
           <h3 className="results-heading">
             Search Results ({state.data.total_count.toLocaleString()} total
@@ -265,7 +225,7 @@ export function GitHubRepositoryFinder() {
           </h3>
 
           <div className="card-container">
-            {paginatedRepos.map((repo) => {
+            {paginatedRepos.map((repo: RepoItem) => {
               const formatted = getFormattedDates(repo.updated_at);
 
               return (
@@ -306,46 +266,50 @@ export function GitHubRepositoryFinder() {
               );
             })}
           </div>
-
-          <div className="pagination-container">
-            <button
-              className="pageChange-btn"
-              disabled={isPrevDisabled}
-              onClick={() =>
-                dispatch({
-                  type: "SET_CURRENT_PAGE",
-                  payload: state.currentPage - 1,
-                })
-              }
-            >
-              Previous
-            </button>
-            <div className="page-container">
-              {pageNumbers.map((num) => (
-                <button
-                  className={`page-number ${num === state.currentPage ? "active" : ""}`}
-                  key={num}
-                  onClick={() =>
-                    dispatch({ type: "SET_CURRENT_PAGE", payload: num })
-                  }
-                >
-                  {num}
-                </button>
-              ))}
+          {/* GUARD: Only render pagination controls if there is more than 1 page */}
+          {totalPages > 1 && (
+            <div className="pagination-container">
+              <button
+                className="pageChange-btn"
+                disabled={state.currentPage <= 1}
+                onClick={() =>
+                  dispatch({
+                    type: "SET_CURRENT_PAGE",
+                    payload: state.currentPage - 1,
+                  })
+                }
+              >
+                Previous
+              </button>
+              <div className="page-container">
+                {pageNumbers.map((num) => (
+                  <button
+                    className={`page-number ${
+                      num === state.currentPage ? "active" : ""
+                    }`}
+                    key={num}
+                    onClick={() =>
+                      dispatch({ type: "SET_CURRENT_PAGE", payload: num })
+                    }
+                  >
+                    {num}
+                  </button>
+                ))}
+              </div>
+              <button
+                className="pageChange-btn"
+                disabled={state.currentPage >= totalPages || totalPages === 0}
+                onClick={() =>
+                  dispatch({
+                    type: "SET_CURRENT_PAGE",
+                    payload: state.currentPage + 1,
+                  })
+                }
+              >
+                Next
+              </button>
             </div>
-            <button
-              className="pageChange-btn"
-              disabled={isNextDisabled}
-              onClick={() =>
-                dispatch({
-                  type: "SET_CURRENT_PAGE",
-                  payload: state.currentPage + 1,
-                })
-              }
-            >
-              Next
-            </button>
-          </div>
+          )}
         </div>
       )}
     </div>
