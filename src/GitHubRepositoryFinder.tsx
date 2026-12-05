@@ -3,9 +3,11 @@ import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
   initialState,
   reducer,
-  getFormattedDates,
   type RepoItem,
 } from "./utilities/GitHubRepositoryUtilities";
+import { RepoCard } from "./components/RepoCard";
+import { FilterBar } from "./components/FilterBar";
+import { SkeletonGrid } from "./components/SkeletonGrid";
 import "./GitHubRepositoryFinder.css";
 
 export function GitHubRepositoryFinder() {
@@ -60,7 +62,6 @@ export function GitHubRepositoryFinder() {
         throw new Error(`GitHub API Error ${response.status}`);
       }
       const data = await response.json();
-      console.log(data);
       dispatch({ type: "FETCH_SUCCESS", payload: data });
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") return;
@@ -99,85 +100,24 @@ export function GitHubRepositoryFinder() {
 
   return (
     <div className="container-wrapper">
-      <div className="search-reset-container">
-        <div className="search-container">
-          <input
-            name="searchBox"
-            id="searchBox"
-            placeholder="Search for any repos..."
-            value={state.query}
-            onChange={(e) =>
-              dispatch({ type: "SET_QUERY", payload: e.target.value })
-            }
-            onKeyDown={handleKeyDown}
-          />
-          <div
-            className={`filter-container ${debouncedQuery ? "" : "disabled"}`}
-          >
-            <p>filter</p>
-            <button
-              className={state.filterTS ? "typescript-active" : ""}
-              disabled={!debouncedQuery}
-              onClick={() =>
-                dispatch({ type: "SET_FILTER", payload: !state.filterTS })
-              }
-            >
-              TypeScript
-            </button>
-            <button
-              className={state.sortBy === "stars" ? "stars-active" : ""}
-              disabled={!debouncedQuery}
-              onClick={() => dispatch({ type: "SORT_BY", payload: "stars" })}
-            >
-              Stars
-            </button>
-            <button
-              className={state.sortBy === "forks" ? "forks-active" : ""}
-              disabled={!debouncedQuery}
-              onClick={() => dispatch({ type: "SORT_BY", payload: "forks" })}
-            >
-              Forks
-            </button>
-          </div>
-        </div>
-        <div className="btn-container">
-          <button onClick={handleReset} disabled={!state.query}>
-            Clear
-          </button>
-        </div>
-      </div>
+      <FilterBar
+        query={state.query}
+        filterTS={state.filterTS}
+        sortBy={state.sortBy}
+        hasActiveSearch={!!debouncedQuery}
+        dispatch={dispatch}
+        onKeyDown={handleKeyDown}
+        onReset={handleReset}
+      />
 
       {!debouncedQuery && !state.data && !state.isLoading && (
         <div className="empty-state">
           <h2>👋 Discover GitHub Repositories</h2>
           <p>
-            Search for any repo like `react`, `vue`, `ai`, `portfolio` to get
+            Search for any repo like 'react', 'vue', 'ai', 'portfolio' to get
             started.
           </p>
-
-          <div className="card-container">
-            {[1, 2, 3].map((n) => (
-              <div className="cards skeleton" key={n}>
-                <div className="card-inner">
-                  <div className="avatar skeleton-box"></div>
-                  <div className="card-content">
-                    <div
-                      className="skeleton-line"
-                      style={{ width: "60%" }}
-                    ></div>
-                    <div
-                      className="skeleton-line"
-                      style={{ width: "90%" }}
-                    ></div>
-                    <div
-                      className="skeleton-line"
-                      style={{ width: "40%" }}
-                    ></div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+          <SkeletonGrid count={3} />
         </div>
       )}
 
@@ -188,30 +128,7 @@ export function GitHubRepositoryFinder() {
             Fetching the latest repositories from GitHub. This will only take a
             moment.
           </p>
-
-          <div className="card-container">
-            {[1, 2, 3].map((n) => (
-              <div className="cards skeleton" key={n}>
-                <div className="card-inner">
-                  <div className="avatar skeleton-box"></div>
-                  <div className="card-content">
-                    <div
-                      className="skeleton-line"
-                      style={{ width: "60%" }}
-                    ></div>
-                    <div
-                      className="skeleton-line"
-                      style={{ width: "90%" }}
-                    ></div>
-                    <div
-                      className="skeleton-line"
-                      style={{ width: "40%" }}
-                    ></div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+          <SkeletonGrid count={3} />
         </div>
       )}
 
@@ -225,48 +142,11 @@ export function GitHubRepositoryFinder() {
           </h3>
 
           <div className="card-container">
-            {paginatedRepos.map((repo: RepoItem) => {
-              const formatted = getFormattedDates(repo.updated_at);
-
-              return (
-                <div className="cards" key={repo.id}>
-                  <div className="card-inner">
-                    <img
-                      className="avatar"
-                      src={repo.owner?.avatar_url}
-                      alt={repo.owner?.login}
-                    />
-                    <div className="card-content">
-                      <a
-                        className="repo-link"
-                        href={repo.html_url}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        {repo.full_name}
-                      </a>
-                      <p className="repo-description">
-                        {repo.description || "No description provided."}
-                      </p>
-                      <span className="star-badge">
-                        ⭐ {repo.stargazers_count?.toLocaleString()}
-                      </span>
-                      <span className="star-badge">
-                        🍴 {repo.forks_count?.toLocaleString()}
-                      </span>
-                      <span className="star-badge" title={formatted?.fullDate}>
-                        Updated {formatted?.relativeTime}
-                      </span>
-                      <span className="star-badge">
-                        {repo.language || "Language unavailable"}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+            {paginatedRepos.map((repo: RepoItem) => (
+              <RepoCard key={repo.id} repo={repo} />
+            ))}
           </div>
-          {/* GUARD: Only render pagination controls if there is more than 1 page */}
+
           {totalPages > 1 && (
             <div className="pagination-container">
               <button
