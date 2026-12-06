@@ -54,6 +54,10 @@ export function GitHubRepositoryFinder() {
     return () => controller.abort();
   }, [debouncedQuery, state.filterTS]);
 
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [state.currentPage]);
+
   async function fetchData(url: string, signal: AbortSignal) {
     dispatch({ type: "FETCH_START" });
     try {
